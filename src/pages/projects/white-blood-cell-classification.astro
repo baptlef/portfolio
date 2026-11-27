@@ -1,0 +1,361 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = base || '/';
+---
+
+<BaseLayout
+  title="White Blood Cell Classification | Baptiste Lefebvre"
+  description="A 13-class white blood cell classification challenge on microscopic blood smear images: dataset analysis, classical RGB/texture/shape features, and a fine-tuned EfficientNet with a hierarchical expert model, reaching over 77% macro F1."
+>
+  <header class="nav">
+    <a class="wordmark" href={home} aria-label="Home">Baptiste Lefebvre<span>.</span></a>
+    <nav aria-label="Main navigation">
+      <a href={`${home}#projects`}>Projects</a>
+      <a href={`${home}#about`}>About</a>
+      <a href={`${home}#contact`}>Contact</a>
+    </nav>
+    <a class="nav-link" href="https://github.com/baptlef" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>
+  </header>
+
+  <main>
+    <a class="back-link" href={`${home}#projects`}>← Back to all projects</a>
+
+    <section class="project-hero">
+      <div class="eyebrow"><span class="availability-dot"></span>MEDICAL IMAGING · PROJECT</div>
+      <h1>White Blood Cell <span>Classification.</span></h1>
+      <p class="lead">
+        Can a model tell 13 types of white blood cells apart from microscopic blood
+        smear images — when some classes have thousands of examples and others barely
+        a dozen? This project explores the dataset, builds a classical machine-learning
+        baseline, then fine-tunes a pretrained CNN with a hierarchical expert model,
+        scored by macro-averaged F1.
+      </p>
+
+      <div class="meta-row">
+        <span class="meta-label">REFERENCE:</span>
+        <a href="https://doi.org/10.3390/healthcare10112230" target="_blank" rel="noreferrer" class="paper-badge">
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10"/><path d="M6 10h10"/></svg>
+          <span>Rustam et al. — <em>White Blood Cell Classification Using Texture and RGB Features</em> (2022)</span>
+          <span class="arxiv-tag">doi:10.3390/healthcare10112230</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+
+      <figure class="hero-figure">
+        <img src={`${base}/images/wbc/wbc-class-examples.jpg`} alt="One example image per white blood cell class" />
+        <figcaption>One example from the training set for each of the 13 WBC classes (SNE, LY, MO, BL, EO, MY, BA, BNE, VLY, MMY, PMY, PC, PLY).</figcaption>
+      </figure>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>01 / DATASET</span>
+        <span>CHALLENGE ANALYSIS</span>
+      </aside>
+      <div class="prose">
+        <h2>A heavily imbalanced dataset</h2>
+        <p>
+          The training set contains 28,901 images of size 368×368 (some 368×370) spread
+          over 13 classes. The distribution is extremely uneven: segmented neutrophils
+          (SNE) alone account for 13,015 images while prolymphocytes (PLY) have only 11 —
+          three orders of magnitude apart. SNE and LY together make up 73% of the data.
+        </p>
+        <p>
+          The challenge is scored with the macro-averaged F1 score across all classes, so
+          correctly classifying only the most represented classes is not enough: every
+          rare class counts equally. Some images are also noticeably noisier than others —
+          brighter, more saturated, or affected by speckle noise.
+        </p>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-class-distribution.jpg`} alt="Bar graph of the number of training images per white blood cell class" loading="lazy" />
+          <figcaption>Number of images in the training set per class, from 13,015 (SNE) down to 11 (PLY).</figcaption>
+        </figure>
+        <div class="insight-grid">
+          <div><span class="mini-label">OBSERVATION</span><h3>Macro F1 punishes rare-class errors</h3><p>With a macro-averaged metric, misclassifying the 11 PLY images hurts as much as misclassifying hundreds of SNE images.</p></div>
+          <div><span class="mini-label">CHALLENGE</span><h3>Look-alike classes share a lineage</h3><p>Cells from the same stem cell line — the myeloid line (granulocytes, monocytes) and the lymphoid line (lymphocytes, VLY, PC) — are visually very close.</p></div>
+        </div>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-cell-types.jpg`} alt="Diagram of the different classes of white blood cells and their stem cell lineages" loading="lazy" />
+          <figcaption>Classes of white blood cells and their lineages. Source: AL-Dulaimi et al., <em>Classification of White Blood Cell Types from Microscope Images</em>.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>02 / BASELINE</span>
+        <span>CLASSICAL ML</span>
+      </aside>
+      <div class="prose">
+        <h2>Texture and RGB features with a Random Forest</h2>
+        <p>
+          To establish a solid baseline without deep learning, I implemented a
+          traditional pipeline inspired by Rustam et al. Each image is represented by two
+          flattened feature vectors: one capturing the color profile (RGB) and one
+          capturing the texture (grayscale), since WBC types differ in cytoplasm hue and
+          granularity — eosinophils have coarse granules, lymphocytes look smoother.
+        </p>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-feature-pipeline.jpg`} alt="Pipeline of the RGB and texture feature classification approach" loading="lazy" />
+          <figcaption>Classification pipeline. Source: Rustam et al., <em>White Blood Cell Classification Using Texture and RGB Features of Oversampled Microscopic Images</em> (2022).</figcaption>
+        </figure>
+        <div class="method-steps">
+          <div class="method-step"><span>01</span><div><strong>Resize to 150×150</strong><p>All images are resized to a uniform size before feature extraction.</p></div></div>
+          <div class="method-step"><span>02</span><div><strong>Extract RGB and texture features</strong><p>3 color channels × 22,500 pixels give 67,500 RGB features, plus 22,500 grayscale texture features.</p></div></div>
+          <div class="method-step"><span>03</span><div><strong>Select the best features with chi²</strong><p>SelectKBest with the Chi-squared test keeps the top 3,000 features of each domain, fighting the curse of dimensionality.</p></div></div>
+          <div class="method-step"><span>04</span><div><strong>Classify with a Random Forest</strong><p>A RandomForestClassifier is trained on the 6,000-feature hybrid set and evaluated with the macro F1 score.</p></div></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><strong>67,500</strong><span>raw RGB features per image</span></div>
+          <div class="stat"><strong>6,000</strong><span>selected hybrid features (3,000 RGB + 3,000 texture)</span></div>
+          <div class="stat"><strong>31.25%</strong><span>test macro F1 score of the baseline</span></div>
+        </div>
+        <p>
+          I also applied SMOTE oversampling to balance the training data to around 10,000
+          images per class, which raised the validation F1 from 23% to 31%. Sweeping the
+          number of selected features confirmed k = 3,000 per domain as the best choice.
+        </p>
+        <div class="stat-grid">
+          <div class="stat"><strong>31.07%</strong><span>validation F1 with top 2,000 features per domain</span></div>
+          <div class="stat"><strong>34.47%</strong><span>validation F1 with top 3,000 features per domain</span></div>
+          <div class="stat"><strong>33.12%</strong><span>validation F1 with top 4,000 features per domain</span></div>
+        </div>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-smote-resampling.jpg`} alt="Bar graph of images per class after SMOTE resampling" loading="lazy" />
+          <figcaption>Number of images per class after SMOTE resampling (~10,000 per class).</figcaption>
+        </figure>
+        <div class="callout">
+          <span class="callout-label">TAKEAWAY</span>
+          <p>Surprisingly strong for hand-crafted features, but the global RGB/texture statistics plateau around 31–34% — the subtle morphological differences between classes from the same stem cell line are not captured.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>03 / SHAPE FEATURES</span>
+        <span>NUCLEUS GEOMETRY</span>
+      </aside>
+      <div class="prose">
+        <h2>Adding nucleus shape features</h2>
+        <p>
+          To go beyond global statistics, I extracted explicit morphological features of
+          the nucleus. A preprocessing pipeline isolates it: grayscale conversion, contrast
+          stretching and histogram equalization, a 3×3 minimum filter to suppress noise,
+          multi-Otsu thresholding with 3 classes, then morphological closing, hole filling
+          and removal of boundary cells.
+        </p>
+        <figure class="result-figure image-row-figure">
+          <div class="image-row">
+            <img src={`${base}/images/wbc/wbc-preprocess-original.jpg`} alt="Original WBC image" loading="lazy" />
+            <img src={`${base}/images/wbc/wbc-preprocess-minfilter.jpg`} alt="Image after the 3x3 minimum filter" loading="lazy" />
+            <img src={`${base}/images/wbc/wbc-preprocess-otsu.jpg`} alt="Binary image after multi-Otsu thresholding" loading="lazy" />
+            <img src={`${base}/images/wbc/wbc-preprocess-clean.jpg`} alt="Cleaned binary mask after morphological operations" loading="lazy" />
+          </div>
+          <figcaption>Preprocessing pipeline, from left to right: original image, after the 3×3 minimum filter, after multi-Otsu thresholding, after cleanup.</figcaption>
+        </figure>
+        <p>
+          The largest connected component is assumed to be the nucleus, and four geometric
+          features are measured with scikit-image: area, perimeter, eccentricity and
+          circularity. When no valid region is found, the features are set to NaN.
+        </p>
+        <div class="stat-grid">
+          <div class="stat"><strong>4</strong><span>geometric nucleus features per image</span></div>
+          <div class="stat"><strong>7,120</strong><span>of 23,120 training images with no detected nucleus (NaN features)</span></div>
+          <div class="stat"><strong>33.15%</strong><span>validation F1 with shape features, slightly below 34.47% without</span></div>
+        </div>
+        <p>
+          The segmentation was not robust enough on the most altered images, and the missing
+          values prevented the Random Forest from benefiting from the extra features. This
+          motivated moving to deep learning.
+        </p>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>04 / BACKBONE</span>
+        <span>MODEL SELECTION</span>
+      </aside>
+      <div class="prose">
+        <h2>Choosing a CNN under hardware constraints</h2>
+        <p>
+          For the deep-learning approach I compared EfficientNet models (B0 to B4) with
+          ResNet-50, weighing ImageNet accuracy against parameter count and FLOPS.
+          EfficientNet offered high accuracy with far fewer operations, which guided the
+          choice. Since the dataset images are 368×368, EfficientNet-B4 (pretrained on
+          ~380×380) looked ideal — but training ran on a single Nvidia P100 GPU capped at
+          16 GB of VRAM.
+        </p>
+        <p>
+          With B4, a batch size of 32 did not fit in memory, so I reduced it to 16 and used
+          gradient accumulation to simulate a larger batch. Empirically, B4 showed a large
+          train/validation F1 gap — a clear overfitting symptom — and trained slower without
+          improving the score. EfficientNet-B3 was the final backbone: batch size 32 within
+          the VRAM limit, and at least two images per class in every batch. Its original
+          classification head was replaced with a fully connected layer of 13 output nodes.
+        </p>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-efficientnet-benchmark.jpg`} alt="EfficientNet accuracy versus FLOPS compared with other CNNs on ImageNet" loading="lazy" />
+          <figcaption>EfficientNet vs other CNNs on ImageNet. Source: Tan &amp; Le, <em>EfficientNet: Rethinking Model Scaling for CNNs</em> (ICML 2019).</figcaption>
+        </figure>
+        <div class="stat-grid">
+          <div class="stat"><strong>16 GB</strong><span>VRAM of the P100 GPU used for training</span></div>
+          <div class="stat"><strong>32</strong><span>batch size with EfficientNet-B3</span></div>
+          <div class="stat"><strong>13</strong><span>output nodes in the new classification head</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>05 / TRAINING</span>
+        <span>AUGMENTATION & REGULARIZATION</span>
+      </aside>
+      <div class="prose">
+        <h2>Fighting overfitting at every step</h2>
+        <p>
+          Overfitting was the main risk, so the training pipeline relies on aggressive
+          data augmentation: cells have no fixed orientation under a microscope, and
+          staining and lighting vary between images. Augmentations are strictly confined
+          to training — validation and test images are only resized to 368×368.
+        </p>
+        <div class="method-steps">
+          <div class="method-step"><span>01</span><div><strong>Resize to 368×368</strong><p>Uniform tensor dimensions (some source images are 368×370).</p></div></div>
+          <div class="method-step"><span>02</span><div><strong>Random flips</strong><p>Horizontal and vertical flips, since cells have no fixed orientation.</p></div></div>
+          <div class="method-step"><span>03</span><div><strong>Random rotations up to 180°</strong><p>Rotational invariance for the microscopic views.</p></div></div>
+          <div class="method-step"><span>04</span><div><strong>Color jitter without hue</strong><p>Brightness, contrast and saturation vary to simulate staining and lighting; hue is preserved to keep the biological stain colors.</p></div></div>
+          <div class="method-step"><span>05</span><div><strong>Random erasing</strong><p>A random rectangle is masked so the network cannot fixate on one prominent feature.</p></div></div>
+        </div>
+        <p>
+          Class imbalance is handled with a WeightedRandomSampler so every batch contains a
+          roughly equitable mix of the 13 classes. Training uses the AdamW optimizer with
+          categorical cross-entropy and a CosineAnnealingLR schedule. On the regularization
+          side, raising weight decay from 3×10⁻³ to 10⁻² jumped the test F1 from 63% to 67%,
+          dropout on the head was increased from 0.3 to 0.5, early stopping monitors the
+          validation F1, and label smoothing at 0.1 brought the test F1 from 69% to over 76%.
+        </p>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-training-curves.jpg`} alt="Training and validation loss and macro F1 score over 50 epochs" loading="lazy" />
+          <figcaption>Training and validation loss (left) and macro F1 (right) over 50 epochs with the best hyperparameters. Validation F1 reaches about 70%; past ~20 epochs, training further only widens the overfitting gap.</figcaption>
+        </figure>
+        <div class="stat-grid">
+          <div class="stat"><strong>0.1</strong><span>label smoothing (0.2 performed worse)</span></div>
+          <div class="stat"><strong>1e-2</strong><span>weight decay (raised from 1e-3, worth +4% test F1)</span></div>
+          <div class="stat"><strong>70%</strong><span>validation macro F1 of the fine-tuned B3</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>06 / ERROR ANALYSIS</span>
+        <span>CONFUSION MATRIX</span>
+      </aside>
+      <div class="prose">
+        <h2>Reading the confusion matrix</h2>
+        <p>
+          The validation confusion matrix reveals the model's systematic errors. Around
+          half of the band-form neutrophils (BNE) are misclassified as segmented
+          neutrophils (SNE) — the two stages look very similar — and all prolymphocyte
+          (PLY) images (only two of them) are predicted as LY, which severely hurts the
+          macro F1 score.
+        </p>
+        <figure class="result-figure">
+          <img src={`${base}/images/wbc/wbc-confusion-matrix.jpg`} alt="Normalized and raw confusion matrices of the fine-tuned EfficientNet-B3 on the validation set" loading="lazy" />
+          <figcaption>Left: normalized confusion matrix. Right: raw confusion matrix of the EfficientNet-B3 baseline on the validation set.</figcaption>
+        </figure>
+        <div class="insight-grid">
+          <div><span class="mini-label">MAIN ERROR</span><h3>BNE confused with SNE</h3><p>About half of the BNE images are predicted as SNE, the dominant neutrophil class.</p></div>
+          <div><span class="mini-label">RARE CLASSES</span><h3>PLY absorbed by LY</h3><p>With only a handful of PLY examples, the model never learns to separate them from lymphocytes.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>07 / EXPERT MODEL</span>
+        <span>HIERARCHICAL INFERENCE</span>
+      </aside>
+      <div class="prose">
+        <h2>A specialist for the BNE / SNE decision</h2>
+        <p>
+          To break through the performance ceiling, I added a post-processing "expert"
+          model: a lighter EfficientNet-B0 fine-tuned exclusively to separate BNE from
+          SNE. It is trained with focal loss, which down-weights easy examples and focuses
+          on the hard, ambiguous ones, combined with a two-phase strategy — training the
+          classifier head first, then fine-tuning the whole model.
+        </p>
+        <div class="method-steps">
+          <div class="method-step"><span>01</span><div><strong>Primary model predicts</strong><p>The EfficientNet-B3 analyzes the image and outputs a preliminary class.</p></div></div>
+          <div class="method-step"><span>02</span><div><strong>Other classes are accepted</strong><p>Any prediction other than BNE or SNE is kept as the final answer.</p></div></div>
+          <div class="method-step"><span>03</span><div><strong>BNE / SNE are re-routed</strong><p>If the primary model predicts BNE or SNE, the image is passed to the expert model.</p></div></div>
+          <div class="method-step"><span>04</span><div><strong>Expert decides</strong><p>The expert model makes the final, definitive call between the two neutrophil stages.</p></div></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><strong>B0</strong><span>EfficientNet-B0 as the lighter expert backbone</span></div>
+          <div class="stat"><strong>Focal</strong><span>loss focused on hard BNE/SNE examples</span></div>
+          <div class="stat"><strong>77%+</strong><span>final test macro F1 — the best submission to the challenge</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <aside class="side-label">
+        <span>08 / CONCLUSIONS</span>
+        <span>WHAT I LEARNED</span>
+      </aside>
+      <div class="prose">
+        <h2>What the challenge revealed</h2>
+        <ul class="takeaways">
+          <li><strong>Macro F1 changes the whole strategy.</strong> With a heavily imbalanced 13-class problem, rare-class errors dominate the score, so sampling and per-class analysis matter as much as raw accuracy.</li>
+          <li><strong>Hand-crafted features plateau fast.</strong> RGB, texture and even nucleus-shape features reached only ~31–34% macro F1 — morphology is too subtle for global statistics.</li>
+          <li><strong>Regularization drove most of the CNN gains.</strong> Weight decay, label smoothing, dropout, augmentation and a balanced sampler took the fine-tuned EfficientNet-B3 from 63% to over 76% test F1.</li>
+          <li><strong>Hardware constraints shape model choice.</strong> The 16 GB P100 pushed the project from B4 to B3, trading raw capacity for stable, generalizable training.</li>
+          <li><strong>A hierarchical expert broke the ceiling.</strong> Delegating the hardest decision boundary (BNE vs SNE) to a specialized focal-loss model lifted the final test F1 above 77%.</li>
+        </ul>
+        <div class="next-box">
+          <span class="callout-label">PROJECT RESOURCES</span>
+          <p>
+            The full challenge report — dataset analysis, feature engineering, training
+            details and all experiments — is available as a PDF.
+          </p>
+          <a href={`${base}/Report_Baptiste-LEFEBVRE.pdf`} target="_blank" rel="noreferrer" class="button button-dark">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+            Full report (PDF)
+            <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .nav{max-width:1180px;margin:0 auto;padding:25px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+  .wordmark{font:800 25px 'Manrope',sans-serif;letter-spacing:-2px}.wordmark span{color:var(--green)}
+  nav{display:flex;gap:32px}nav a,.nav-link{color:#656961;font-size:13px}nav a:hover,.nav-link:hover{color:var(--green)}.nav-link{color:#252923}
+  main{max-width:1080px;margin:0 auto;padding:0 32px}.back-link{display:inline-block;margin:30px 0;color:#657064;font-size:12px;text-decoration:none;transition:color 0.2s;}.back-link:hover{color:var(--green)}
+  .eyebrow{display:flex;align-items:center;gap:9px;color:var(--green);font-size:10px;font-weight:700;letter-spacing:1.6px}.availability-dot{width:7px;height:7px;border-radius:50%;background:#6e9b73;box-shadow:0 0 0 4px #e8eee6}
+  .project-hero{padding:35px 0 70px}.project-hero h1{max-width:850px;margin:22px 0;font:600 clamp(38px,5.6vw,64px)/1.1 'Manrope',sans-serif;letter-spacing:-2.6px}.project-hero h1 span{color:#83887e}.lead{max-width:740px;color:var(--muted);font-size:16px;line-height:1.9}
+
+  .meta-row{display:flex;align-items:center;gap:10px;margin:22px 0 32px;font-size:12px;}
+  .meta-label{color:#85897f;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+  .paper-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:#ffffff;color:#454942;text-decoration:none;font-size:12px;transition:transform 0.2s, border-color 0.2s, color 0.2s;}
+  .paper-badge:hover{transform:translateY(-1px);border-color:#b0b8a8;color:var(--green);}
+  .paper-badge svg{color:#798375;flex-shrink:0;}
+  .arxiv-tag{padding:2px 6px;border-radius:3px;background:#f0f2eb;color:#555d52;font-size:10px;font-family:monospace;}
+
+  figure{margin:0}.hero-figure{overflow:hidden;border:1px solid var(--line);border-radius:5px;background:#f0f1e9}.hero-figure img{display:block;width:100%;max-height:510px;object-fit:contain}.hero-figure figcaption,.result-figure figcaption{padding:12px 16px;color:#777d72;background:#f8f8f4;font-size:10px;line-height:1.7}
+  .content-grid{display:grid;grid-template-columns:175px minmax(0,1fr);gap:55px;padding:54px 0;border-top:1px solid var(--line)}.side-label{display:flex;flex-direction:column;gap:8px;color:#788073;font-size:9px;letter-spacing:1.1px}.side-label span:first-child{color:var(--green);font-weight:700}
+  .prose{min-width:0}.prose h2{margin:0 0 20px;font:600 clamp(27px,3vw,36px)/1.2 'Manrope',sans-serif;letter-spacing:-1.3px}.prose>p{color:#646b61;font-size:13px;line-height:1.95}.prose em{color:#30372f}.callout{margin:26px 0;padding:20px 22px;border-left:3px solid #75927a;background:#f0f2eb}.callout-label,.mini-label{color:var(--green);font-size:9px;font-weight:700;letter-spacing:1.3px}.callout p{margin:10px 0 0;color:#525b50;font-size:13px;line-height:1.8}
+  .method-steps{margin:28px 0}.method-step{display:grid;grid-template-columns:42px 1fr;gap:14px;padding:18px 0;border-bottom:1px solid var(--line)}.method-step>span{color:#81907b;font:600 18px 'Manrope',sans-serif}.method-step strong{font-size:13px}.method-step p{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.8}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:28px 0}.stat{padding:19px 15px;border:1px solid var(--line);background:#fff}.stat strong{display:block;font:700 22px 'Manrope',sans-serif;letter-spacing:-.8px}.stat span{display:block;margin-top:7px;color:var(--muted);font-size:10px;line-height:1.6}.small-note{font-size:11px!important}
+  .result-figure{margin:28px 0;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:#f5f6f1}.result-figure img{display:block;width:100%;max-height:530px;object-fit:contain}.image-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}.image-row img{max-height:none;object-fit:cover;aspect-ratio:1/1}.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:24px}.insight-grid>div{padding:20px;border:1px solid var(--line);background:#fff}.insight-grid h3{margin:10px 0;font:600 16px 'Manrope',sans-serif}.insight-grid p{margin:0;color:var(--muted);font-size:12px;line-height:1.8}
+  .takeaways{padding-left:20px}.takeaways li{margin:14px 0;padding-left:6px;color:#646b61;font-size:13px;line-height:1.85}.takeaways strong{color:#30372f}.next-box{margin-top:30px;padding:23px;border:1px solid var(--line);background:#f7f8f3}.next-box p{margin:10px 0 20px;color:var(--muted);font-size:12px;line-height:1.8}
+  .button{display:inline-flex;align-items:center;gap:18px;padding:13px 17px;border:1px solid transparent;border-radius:5px;font-size:12px;font-weight:600;text-decoration:none;}.button-dark{color:white;background:#26382d}.button-dark:hover{background:#3d644c}
+
+  footer{max-width:1180px;margin:0 auto;padding:27px 32px;display:flex;justify-content:space-between;align-items:center;gap:20px;color:#83877e;font-size:10px}footer .wordmark{color:##20251f}
+  @media(max-width:700px){.nav{padding:20px}nav{gap:15px}nav a{font-size:11px}.nav-link{display:none}main{padding:0 20px}.project-hero{padding-top:25px}.project-hero h1{font-size:42px}.content-grid{grid-template-columns:1fr;gap:20px;padding:38px 0}.side-label{flex-direction:row;justify-content:space-between}.stat-grid{grid-template-columns:1fr}.insight-grid{grid-template-columns:1fr}.image-row{grid-template-columns:repeat(2,1fr)}.hero-figure img{min-height:180px;object-fit:cover}footer{padding:25px 20px;flex-wrap:wrap}}
+</style>

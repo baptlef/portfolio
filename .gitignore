@@ -3,6 +3,9 @@ dist/
 # generated types
 .astro/
 
+# local LaTeX sources for the report (not published)
+report-latex/
+
 # dependencies
 node_modules/
 
